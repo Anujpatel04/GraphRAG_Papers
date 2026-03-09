@@ -39,13 +39,17 @@ def _fallback_summary(papers: list[dict[str, Any]], max_items: int = 5) -> str:
     return "\n".join(lines)
 
 
-def synthesize_answer(query: str, papers: list[dict[str, Any]]) -> str:
+def synthesize_answer(query: str, papers: list[dict[str, Any]]) -> tuple[str, bool, str | None]:
+    """
+    Returns (answer_text, used_fallback, fallback_reason).
+    When used_fallback is True, answer_text is the summary only; fallback_reason is a short message for the UI.
+    """
     if not papers:
-        return INSUFFICIENT_MESSAGE
+        return (INSUFFICIENT_MESSAGE, False, None)
 
     if not settings.openai_api_key:
         context = _build_context(papers)
-        return "LLM not configured. Retrieved context:\n\n" + context[:2000]
+        return ("LLM not configured. Retrieved context:\n\n" + context[:2000], True, "LLM not configured.")
 
     context = _build_context(papers)
     payload = {
@@ -60,15 +64,30 @@ def synthesize_answer(query: str, papers: list[dict[str, Any]]) -> str:
         "Authorization": f"Bearer {settings.openai_api_key}",
         "Content-Type": "application/json",
     }
-    response = requests.post(
-        f"{settings.openai_base_url}/chat/completions",
-        headers=headers,
-        json=payload,
-        timeout=60,
-    )
-    response.raise_for_status()
+    try:
+        response = requests.post(
+            f"{settings.openai_base_url}/chat/completions",
+            headers=headers,
+            json=payload,
+            timeout=60,
+        )
+        response.raise_for_status()
+    except requests.exceptions.HTTPError as e:
+        summary = _fallback_summary(papers)
+        if e.response is not None and e.response.status_code == 429:
+            return (summary, True, "Rate limit reached. Try again in a moment for a full answer.")
+        if e.response is not None and e.response.status_code >= 500:
+            return (summary, True, "LLM temporarily unavailable. Summary below.")
+        return (summary, True, "LLM request failed. Summary below.")
+    except (requests.exceptions.Timeout, requests.exceptions.RequestException):
+        return (
+            _fallback_summary(papers),
+            True,
+            "LLM request failed (timeout or connection). Summary below.",
+        )
+
     data = response.json()
     content = data["choices"][0]["message"]["content"].strip()
     if content == INSUFFICIENT_MESSAGE:
-        return _fallback_summary(papers)
-    return content
+        return (_fallback_summary(papers), False, None)
+    return (content, False, None)

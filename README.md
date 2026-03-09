@@ -1,6 +1,6 @@
-# Graph-RAG arXiv
+# Graph-RAG Research Intelligence Platform
 
-Graph-based Retrieval Augmented Generation system using arXiv metadata and Neo4j. Prioritizes graph traversals over vector search for accurate, context-grounded answers.
+Modular research intelligence platform using arXiv metadata and Neo4j. Graph traversals and LLM reasoning power multiple independent tools: QA, graph exploration, citations, trends, insights, gap finding, recommendations, and timelines.
 
 ## Tech Stack
 
@@ -32,23 +32,48 @@ docker-compose up --build
 
 | Endpoint | Description |
 |----------|-------------|
-| `POST /query` | Graph retrieval + LLM synthesis |
+| `POST /query` | Graph-RAG question answering |
+| `GET /graph/explore` | Graph nodes, relationships, metadata |
 | `GET /graph/stats` | Node/relationship counts |
+| `GET /citations/{paper_id}` | Citing and referenced papers |
+| `GET /trends/topic/{topic}` | Yearly publication counts by topic |
+| `POST /insights` | Extract methods, datasets, contributions from a paper |
+| `POST /gaps` | Research gap suggestions for a topic |
+| `GET /recommendations/{paper_id}` | Related papers by graph proximity |
+| `GET /timeline/{topic}` | Chronological papers by topic |
 | `GET /health` | Service status |
 
 ## Project Structure
 
 ```
-backend/
-├── app/
-│   ├── main.py          # FastAPI application
-│   ├── graph.py         # Neo4j operations
-│   ├── retrieval.py     # Query processing
-│   └── ingest/          # arXiv data ingestion
-└── neo4j/schema.cypher  # Graph constraints
+backend/app/
+├── main.py              # FastAPI app, mounts routers
+├── modules/              # Per-feature routers
+│   ├── rag_query.py     # POST /query
+│   ├── graph_explorer.py
+│   ├── citation_network.py
+│   ├── research_trends.py
+│   ├── paper_insights.py
+│   ├── gap_finder.py
+│   ├── recommender.py
+│   └── timeline.py
+├── services/
+│   ├── graph_service.py
+│   ├── llm_service.py
+│   └── embedding_service.py
+├── graph.py, retrieval.py, llm.py, models.py, config.py
+└── ingest/
 
-frontend/
-└── app/page.tsx         # React UI
+frontend/app/
+├── page.tsx             # Dashboard (navigation)
+├── query/page.tsx
+├── graph-explorer/page.tsx
+├── citation-network/page.tsx
+├── research-trends/page.tsx
+├── insights/page.tsx
+├── gap-finder/page.tsx
+├── recommendations/page.tsx
+└── timeline/page.tsx
 ```
 
 ## Environment Variables

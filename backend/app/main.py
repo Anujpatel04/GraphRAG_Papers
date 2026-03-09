@@ -2,13 +2,22 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
 from .config import settings
 from .logging import configure_logging
 from .graph import Neo4jClient
-from .retrieval import retrieve_papers
-from .llm import synthesize_answer
-from .models import QueryRequest, QueryResponse, GraphStats, Paper
-
+from .models import GraphStats
+from .services import GraphService, LLMService, EmbeddingService
+from .modules import (
+    rag_query_router,
+    graph_explorer_router,
+    citation_network_router,
+    research_trends_router,
+    paper_insights_router,
+    gap_finder_router,
+    recommender_router,
+    timeline_router,
+)
 
 configure_logging()
 app = FastAPI(title=settings.app_name)
@@ -24,12 +33,27 @@ app.add_middleware(
 
 @app.on_event("startup")
 def _startup() -> None:
-    app.state.neo4j = Neo4jClient()
+    neo4j = Neo4jClient()
+    app.state.neo4j = neo4j
+    app.state.graph_service = GraphService(neo4j)
+    app.state.llm_service = LLMService()
+    app.state.embedding_service = EmbeddingService()
 
 
 @app.on_event("shutdown")
 def _shutdown() -> None:
     app.state.neo4j.close()
+
+
+# --- Routers (modular endpoints) ---
+app.include_router(rag_query_router)
+app.include_router(graph_explorer_router)
+app.include_router(citation_network_router)
+app.include_router(research_trends_router)
+app.include_router(paper_insights_router)
+app.include_router(gap_finder_router)
+app.include_router(recommender_router)
+app.include_router(timeline_router)
 
 
 @app.get("/health")
@@ -60,17 +84,3 @@ def graph_stats() -> GraphStats:
         )
     row = result[0]
     return GraphStats(**row)
-
-
-@app.post("/query", response_model=QueryResponse)
-def query(request: QueryRequest) -> QueryResponse:
-    client: Neo4jClient = app.state.neo4j
-    retrieval = retrieve_papers(client, request.query)
-    if not retrieval.papers:
-        return QueryResponse(
-            answer="Insufficient information in the current knowledge graph.",
-            papers=[],
-        )
-    answer = synthesize_answer(request.query, retrieval.papers)
-    papers = [Paper(**p) for p in retrieval.papers]
-    return QueryResponse(answer=answer, papers=papers)

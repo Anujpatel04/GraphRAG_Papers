@@ -2,8 +2,8 @@ import "./globals.css";
 import type { ReactNode } from "react";
 
 export const metadata = {
-  title: "Graph-RAG arXiv",
-  description: "Graph-first retrieval for arXiv research papers",
+  title: "Graph-RAG Research Intelligence Platform",
+  description: "Modular research tools on graph database and LLM reasoning",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
